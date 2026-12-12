@@ -1,0 +1,87 @@
+name: Render Short
+
+# Render Short three.js tanpa GPU di GitHub Actions (repo publik =
+# menit Actions gratis tanpa batas untuk runner standar).
+# 6 job chunk render frame paralel (SwiftShader), lalu 1 job gabung
+# encode libx264 1080x1920 60fps dan upload artifact mp4.
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Nama paket di folder packages/ (tanpa .zip)"
+        required: true
+        default: "kotak-pos"
+
+jobs:
+  render-chunk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg + Playwright Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Render chunk ${{ matrix.chunk }}
+        run: >
+          python render_github.py "packages/${{ inputs.package }}.zip"
+          --chunk ${{ matrix.chunk }} --chunks 6
+          --frames-dir frames
+
+      - name: Upload frame chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.chunk }}
+          path: frames/
+          retention-days: 3
+          if-no-files-found: error
+
+  gabung:
+    needs: render-chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Download semua frame
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames-dl
+          merge-multiple: true
+
+      - name: Encode mp4 final
+        run: >
+          python render_github.py "packages/${{ inputs.package }}.zip"
+          --finish --frames-dir frames-dl
+          --out "${{ inputs.package }}-final.mp4"
+
+      - name: Upload mp4 final
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.package }}-final
+          path: ${{ inputs.package }}-final.mp4
+          retention-days: 14
+          if-no-files-found: error
