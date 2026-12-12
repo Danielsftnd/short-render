@@ -68,8 +68,8 @@ def prepare_package(pkg, workdir):
                 sub = os.path.join(dest, name)
                 if os.path.isdir(sub) and os.path.exists(
                         os.path.join(sub, "scene.html")):
-                    return sub
-        return dest
+                    return os.path.abspath(sub)
+        return os.path.abspath(dest)
     raise SystemExit(f"Paket tidak ditemukan: {pkg}")
 
 
@@ -111,7 +111,8 @@ def render_frames(pkg_dir, frames_dir, duration, mode, chunk, chunks,
                 device_scale_factor=1)
             page.on("pageerror", lambda e: print(f"[pageerror] {e}",
                                                  flush=True))
-            page.goto("file://" + os.path.join(pkg_dir, "scene.html"))
+            from pathlib import Path
+          page.goto(Path(pkg_dir, "scene.html").resolve().as_uri())
             page.wait_for_function("window.__ready === true", timeout=120000)
             print(f"WebGL renderer: {page.evaluate(RENDERER_JS)}",
                   flush=True)
