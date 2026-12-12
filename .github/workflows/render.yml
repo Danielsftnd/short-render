@@ -2,7 +2,7 @@ name: Render Short
 
 # Render Short three.js tanpa GPU di GitHub Actions (repo publik =
 # menit Actions gratis tanpa batas untuk runner standar).
-# 6 job chunk render frame paralel (SwiftShader), lalu 1 job gabung
+# 20 job chunk render frame paralel (SwiftShader), lalu 1 job gabung
 # encode libx264 1080x1920 60fps dan upload artifact mp4.
 
 on:
@@ -16,11 +16,11 @@ on:
 jobs:
   render-chunk:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +39,7 @@ jobs:
       - name: Render chunk ${{ matrix.chunk }}
         run: >
           python render_github.py "packages/${{ inputs.package }}.zip"
-          --chunk ${{ matrix.chunk }} --chunks 6
+          --chunk ${{ matrix.chunk }} --chunks 20
           --frames-dir frames
 
       - name: Upload frame chunk
