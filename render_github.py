@@ -11,7 +11,7 @@ Adaptasi colab_render.py paket Short kita, tanpa syarat Tesla/NVENC:
 
 Contoh:
   python render_github.py packages/kotak-pos.zip --benchmark
-  python render_github.py packages/kotak-pos.zip --chunk 0 --chunks 6
+  python render_github.py packages/kotak-pos.zip --chunk 0 --chunks 20
   python render_github.py packages/kotak-pos.zip --finish --out hasil.mp4
   python render_github.py packages/kotak-pos.zip            # semua + encode
 """
@@ -132,7 +132,7 @@ def render_frames(pkg_dir, frames_dir, duration, mode, chunk, chunks,
             med = statistics.median(times)
             print(f"BENCHMARK median {med:.3f} dtk/frame; estimasi "
                   f"{total} frame 1 job = {med*total/60:.1f} menit; "
-                  f"6 chunk paralel ~{med*total/6/60:.1f} menit.",
+                  f"20 chunk paralel ~{med*total/20/60:.1f} menit.",
                   flush=True)
         finally:
             browser.close()
@@ -185,8 +185,8 @@ def main():
     ap.add_argument("--bench-frames", type=int, default=30)
     ap.add_argument("--chunk", type=int, default=None,
                     help="render chunk ke-N saja")
-    ap.add_argument("--chunks", type=int, default=6,
-                    help="total chunk (default 6)")
+    ap.add_argument("--chunks", type=int, default=20,
+                    help="total chunk (default 20)")
     ap.add_argument("--finish", action="store_true",
                     help="encode saja dari frame yang sudah ada")
     ap.add_argument("--frames-dir", default="frames")
