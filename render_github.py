@@ -112,7 +112,7 @@ def render_frames(pkg_dir, frames_dir, duration, mode, chunk, chunks,
             page.on("pageerror", lambda e: print(f"[pageerror] {e}",
                                                  flush=True))
             from pathlib import Path
-          page.goto(Path(pkg_dir, "scene.html").resolve().as_uri())
+            page.goto(Path(pkg_dir, "scene.html").resolve().as_uri())
             page.wait_for_function("window.__ready === true", timeout=120000)
             print(f"WebGL renderer: {page.evaluate(RENDERER_JS)}",
                   flush=True)
