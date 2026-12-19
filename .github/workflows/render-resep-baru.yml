@@ -1,0 +1,74 @@
+name: Render Resep Baru
+
+# Render Short resep baru (Blender GLB + three.js/R3F + Remotion) di GitHub Actions.
+# 20 job chunk render frame paralel (SwiftShader), lalu 1 job gabung:
+# concat chunk + mux audio.wav -> mp4 final 1080x1920 60fps, upload artifact.
+# Paket = zip proyek Remotion di folder packages/ repo ini.
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Nama paket di folder packages/ (tanpa .zip)"
+        required: true
+        default: "173-yamaguchi-resep-baru"
+
+jobs:
+  render-chunk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Unzip paket + install deps
+        run: |
+          mkdir -p work && unzip -q "packages/${{ inputs.package }}.zip" -d work
+          cd work
+          npm install --no-audit --no-fund
+          for p in libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2; do
+            sudo apt-get install -y -qq "$p" || true
+          done
+      - name: Render chunk ${{ matrix.chunk }}
+        working-directory: work
+        run: node render-chunk.mjs --chunk ${{ matrix.chunk }} --chunks 20 --out "chunk-${{ matrix.chunk }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: work/chunk-${{ matrix.chunk }}.mp4
+          retention-days: 3
+          if-no-files-found: error
+
+  gabung:
+    needs: render-chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: Gabung chunk + mux audio
+        run: |
+          mkdir -p work && unzip -q "packages/${{ inputs.package }}.zip" -d work
+          for i in $(seq 0 19); do echo "file '$PWD/chunks/chunk-$i.mp4'"; done > list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -i work/public/audio.wav \
+            -map 0:v -map 1:a -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 60 \
+            -c:a aac -b:a 192k -shortest "${{ inputs.package }}-final.mp4"
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate \
+            -of default=noprint_wrappers=1 "${{ inputs.package }}-final.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.package }}-final
+          path: ${{ inputs.package }}-final.mp4
+          retention-days: 7
+          if-no-files-found: error
